@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="he">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>טטריס</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #070712;
+      --panel:    #0f0f28;
+      --border:   #252550;
+      --accent:   #C77DFF;
+      --text:     #dde0f5;
+      --dim:      #7070a0;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      direction: rtl;
+      overflow: hidden;
+    }
+
+    /* ── OVERLAY ── */
+    #overlay {
+      position: fixed; inset: 0;
+      background: rgba(4, 4, 16, 0.93);
+      backdrop-filter: blur(6px);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 100;
+    }
+    #overlay.hidden { display: none; }
+
+    .obox {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 36px 48px;
+      text-align: center;
+      max-width: 320px;
+      width: 90%;
+      box-shadow: 0 0 80px rgba(199,125,255,0.12);
+    }
+
+    .logo {
+      font-size: 52px;
+      font-weight: 900;
+      letter-spacing: 6px;
+      background: linear-gradient(135deg, #FF6EB4 0%, #C77DFF 45%, #FF8C42 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 22px;
+    }
+
+    .sgrid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 20px;
+      text-align: center;
+    }
+    .sitem { font-size: 13px; color: var(--dim); }
+    .sitem b { display: block; font-size: 18px; color: #FFB347; }
+
+    .hint {
+      font-size: 12px;
+      color: var(--dim);
+      line-height: 1.8;
+      margin-bottom: 24px;
+    }
+
+    .pbtn {
+      background: linear-gradient(135deg, #C77DFF, #FF6EB4);
+      border: none;
+      border-radius: 10px;
+      color: #fff;
+      font-size: 17px;
+      font-weight: 700;
+      padding: 12px 36px;
+      cursor: pointer;
+      letter-spacing: 1px;
+      transition: transform .15s, box-shadow .15s;
+      width: 100%;
+    }
+    .pbtn:hover  { transform: scale(1.04); box-shadow: 0 4px 22px rgba(199,125,255,.4); }
+    .pbtn:active { transform: scale(.97); }
+
+    /* ── LAYOUT ── */
+    #app {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      padding: 14px;
+    }
+
+    /* ── SIDE PANEL ── */
+    #panel {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      width: 126px;
+    }
+
+    .pbox {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 12px;
+      text-align: center;
+    }
+    .plbl {
+      font-size: 8px;
+      font-weight: 700;
+      letter-spacing: 2.5px;
+      color: var(--accent);
+      text-transform: uppercase;
+      margin-bottom: 3px;
+    }
+    .pval { font-size: 21px; font-weight: 700; }
+    .pval.sm { font-size: 15px; }
+
+    #next-cv { display: block; margin: 4px auto 0; }
+
+    #pause-btn {
+      width: 100%;
+      padding: 9px 0;
+      font-size: 13px;
+      font-weight: 700;
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--accent);
+      cursor: pointer;
+      transition: background .15s;
+      letter-spacing: 1px;
+    }
+    #pause-btn:hover { background: rgba(199,125,255,.1); }
+
+    /* ── CANVAS WRAPPER ── */
+    #cwrap { position: relative; }
+
+    #cv {
+      display: block;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+
+    #pveil {
+      position: absolute; inset: 0;
+      background: rgba(7,7,18,.78);
+      border-radius: 6px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 5px;
+    }
+    #pveil.on { display: flex; }
+
+    /* ── MOBILE CONTROLS ── */
+    #mctrl {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      width: 100%;
+    }
+    .crow { display: flex; gap: 9px; }
+
+    .cbtn {
+      width: 60px; height: 60px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 24px;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+      transition: background .1s, transform .1s;
+    }
+    .cbtn:active { background: #1e0a36; transform: scale(.91); }
+    .cbtn.wide   { width: 136px; font-size: 15px; }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 640px) {
+      body { justify-content: flex-start; padding-top: 8px; }
+
+      #app {
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        padding: 8px;
+        width: 100%;
+      }
+
+      #panel {
+        flex-direction: row;
+        flex-wrap: wrap;
+        width: 100%;
+        gap: 6px;
+        justify-content: center;
+      }
+      .pbox { flex: 1; min-width: 72px; }
+
+      #mctrl { display: flex; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── OVERLAY ── -->
+<div id="overlay">
+  <div class="obox">
+    <div class="logo">TETRIS</div>
+    <div id="o-stats"></div>
+    <div id="o-hint" class="hint">
+      ← → להזזה &nbsp;·&nbsp; ↑ לסיבוב<br>
+      רווח לנפילה מיידית &nbsp;·&nbsp; P להשהיה
+    </div>
+    <button class="pbtn" id="o-btn">התחל משחק</button>
+  </div>
+</div>
+
+<!-- ── GAME ── -->
+<div id="app">
+
+  <div id="panel">
+    <div class="pbox">
+      <div class="plbl">ניקוד</div>
+      <div class="pval" id="d-score">0</div>
+    </div>
+    <div class="pbox">
+      <div class="plbl">שיא</div>
+      <div class="pval sm" id="d-hi">0</div>
+    </div>
+    <div class="pbox">
+      <div class="plbl">רמה</div>
+      <div class="pval" id="d-level">1</div>
+    </div>
+    <div class="pbox">
+      <div class="plbl">שורות</div>
+      <div class="pval" id="d-lines">0</div>
+    </div>
+    <div class="pbox">
+      <div class="plbl">הבא</div>
+      <canvas id="next-cv" width="90" height="72"></canvas>
+    </div>
+    <button id="pause-btn">⏸ השהיה</button>
+  </div>
+
+  <div>
+    <div id="cwrap">
+      <canvas id="cv"></canvas>
+      <div id="pveil">השהיה</div>
+    </div>
+    <div id="mctrl">
+      <div class="crow">
+        <button class="cbtn" id="m-rot">↻</button>
+      </div>
+      <div class="crow">
+        <button class="cbtn" id="m-l">←</button>
+        <button class="cbtn" id="m-d">↓</button>
+        <button class="cbtn" id="m-r">→</button>
+      </div>
+      <div class="crow">
+        <button class="cbtn wide" id="m-drop">⬇ נפילה</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+'use strict';
+
+// ── CONSTANTS ──────────────────────────────────────────
+const COLS = 10, ROWS = 20;
+
+const T = {
+  I: { s: [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]], c: '#FF6EB4' },
+  O: { s: [[1,1],[1,1]],                              c: '#FFB3DE' },
+  T: { s: [[0,1,0],[1,1,1],[0,0,0]],                 c: '#C77DFF' },
+  S: { s: [[0,1,1],[1,1,0],[0,0,0]],                 c: '#FFB347' },
+  Z: { s: [[1,1,0],[0,1,1],[0,0,0]],                 c: '#FF6B6B' },
+  J: { s: [[1,0,0],[1,1,1],[0,0,0]],                 c: '#9B4DCA' },
+  L: { s: [[0,0,1],[1,1,1],[0,0,0]],                 c: '#FF8C42' },
+};
+const KEYS = Object.keys(T);
+const LINE_PTS = [0, 100, 300, 500, 800];
+const speed = lvl => Math.max(80, 900 - (lvl - 1) * 58);
+
+// ── STATE ──────────────────────────────────────────────
+let cv, ctx, ncv, nctx;
+let BS = 30;
+let board = [], cur = null, nxt = null;
+let score = 0, hi = 0, level = 1, lines = 0;
+let alive = false, paused = false;
+let raf = null, lastT = 0;
+
+// ── INIT ───────────────────────────────────────────────
+function init() {
+  cv   = document.getElementById('cv');
+  ctx  = cv.getContext('2d');
+  ncv  = document.getElementById('next-cv');
+  nctx = ncv.getContext('2d');
+
+  hi = +(localStorage.getItem('t_hi') || 0);
+  $('d-hi').textContent = fmt(hi);
+
+  resize();
+  window.addEventListener('resize', () => { resize(); if (alive) draw(); });
+
+  bindInput();
+  $('o-btn').addEventListener('click', startGame);
+  $('pause-btn').addEventListener('click', togglePause);
+}
+
+function resize() {
+  const mob = window.innerWidth <= 640;
+  const maxH = window.innerHeight - (mob ? 300 : 40);
+  const maxW = (window.innerWidth - (mob ? 20 : 180)) * (mob ? 1 : 0.65);
+  BS = Math.max(18, Math.min(36, Math.floor(Math.min(maxH / ROWS, maxW / COLS))));
+  cv.width  = COLS * BS;
+  cv.height = ROWS * BS;
+}
+
+// ── BOARD ──────────────────────────────────────────────
+const emptyBoard = () => Array.from({length: ROWS}, () => new Array(COLS).fill(0));
+
+function makePiece(type) {
+  type = type || KEYS[Math.random() * KEYS.length | 0];
+  return {
+    s: T[type].s.map(r => [...r]),
+    c: T[type].c,
+    x: (COLS / 2 | 0) - (T[type].s[0].length / 2 | 0),
+    y: 0,
+  };
+}
+
+function rot90(s) {
+  const R = s.length, C = s[0].length;
+  const o = Array.from({length: C}, () => new Array(R).fill(0));
+  for (let r = 0; r < R; r++)
+    for (let c = 0; c < C; c++)
+      o[c][R - 1 - r] = s[r][c];
+  return o;
+}
+
+function fits(s, px, py) {
+  for (let r = 0; r < s.length; r++)
+    for (let c = 0; c < s[r].length; c++) {
+      if (!s[r][c]) continue;
+      const nx = px + c, ny = py + r;
+      if (nx < 0 || nx >= COLS || ny >= ROWS) return false;
+      if (ny >= 0 && board[ny][nx]) return false;
+    }
+  return true;
+}
+
+// ── GAME LOGIC ─────────────────────────────────────────
+function lock() {
+  for (let r = 0; r < cur.s.length; r++)
+    for (let c = 0; c < cur.s[r].length; c++) {
+      if (!cur.s[r][c]) continue;
+      const ny = cur.y + r;
+      if (ny >= 0) board[ny][cur.x + c] = cur.c;
+    }
+  sweep();
+  spawn();
+}
+
+function sweep() {
+  let n = 0;
+  for (let r = ROWS - 1; r >= 0; ) {
+    if (board[r].every(v => v)) {
+      board.splice(r, 1);
+      board.unshift(new Array(COLS).fill(0));
+      n++;
+    } else r--;
+  }
+  if (!n) return;
+  score += LINE_PTS[n] * level;
+  lines += n;
+  level  = Math.min(15, (lines / 10 | 0) + 1);
+  syncUI();
+}
+
+function spawn() {
+  cur = nxt || makePiece();
+  nxt = makePiece();
+  drawNext();
+  if (!fits(cur.s, cur.x, cur.y)) endGame();
+}
+
+const ghostY = () => {
+  let g = cur.y;
+  while (fits(cur.s, cur.x, g + 1)) g++;
+  return g;
+};
+
+// ── MOVES ──────────────────────────────────────────────
+const moveL  = () => { if (fits(cur.s, cur.x - 1, cur.y)) cur.x--; };
+const moveR  = () => { if (fits(cur.s, cur.x + 1, cur.y)) cur.x++; };
+
+function moveD() {
+  if (fits(cur.s, cur.x, cur.y + 1)) { cur.y++; score += 1; }
+  else lock();
+}
+
+function hardDrop() {
+  const g = ghostY();
+  score += (g - cur.y) * 2;
+  cur.y = g;
+  lock();
+  syncUI();
+}
+
+function rotate() {
+  const r = rot90(cur.s);
+  for (const k of [0, -1, 1, -2, 2])
+    if (fits(r, cur.x + k, cur.y)) { cur.s = r; cur.x += k; return; }
+}
+
+// ── RENDER ─────────────────────────────────────────────
+function draw() {
+  // background
+  ctx.fillStyle = '#07070f';
+  ctx.fillRect(0, 0, cv.width, cv.height);
+
+  // grid lines
+  ctx.strokeStyle = 'rgba(35,35,70,.7)';
+  ctx.lineWidth = .5;
+  for (let r = 0; r <= ROWS; r++) {
+    ctx.beginPath(); ctx.moveTo(0, r*BS); ctx.lineTo(cv.width, r*BS); ctx.stroke();
+  }
+  for (let c = 0; c <= COLS; c++) {
+    ctx.beginPath(); ctx.moveTo(c*BS, 0); ctx.lineTo(c*BS, cv.height); ctx.stroke();
+  }
+
+  // placed blocks
+  for (let r = 0; r < ROWS; r++)
+    for (let c = 0; c < COLS; c++)
+      if (board[r][c]) blk(c, r, board[r][c]);
+
+  // ghost + active
+  if (cur) {
+    const gy = ghostY();
+    for (let r = 0; r < cur.s.length; r++)
+      for (let c = 0; c < cur.s[r].length; c++) {
+        if (!cur.s[r][c]) continue;
+        ghost(cur.x + c, gy + r, cur.c);
+      }
+    for (let r = 0; r < cur.s.length; r++)
+      for (let c = 0; c < cur.s[r].length; c++) {
+        if (!cur.s[r][c]) continue;
+        if (cur.y + r >= 0) blk(cur.x + c, cur.y + r, cur.c);
+      }
+  }
+}
+
+function blk(col, row, color) {
+  const x = col*BS + 1, y = row*BS + 1, w = BS - 2;
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, w, w);
+  // shine
+  ctx.fillStyle = 'rgba(255,255,255,.22)';
+  ctx.fillRect(x, y, w, 3);
+  ctx.fillRect(x, y, 3, w);
+  // shadow
+  ctx.fillStyle = 'rgba(0,0,0,.30)';
+  ctx.fillRect(x, y + w - 3, w, 3);
+}
+
+function ghost(col, row, color) {
+  if (row < 0) return;
+  ctx.globalAlpha = .22;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(col*BS + 2.5, row*BS + 2.5, BS - 5, BS - 5);
+  ctx.globalAlpha = 1;
+}
+
+function drawNext() {
+  nctx.fillStyle = '#0f0f28';
+  nctx.fillRect(0, 0, 90, 72);
+  if (!nxt) return;
+  const s  = nxt.s;
+  const bs = 14;
+  const ox = (90 - s[0].length * bs) / 2 | 0;
+  const oy = (72 - s.length    * bs) / 2 | 0;
+  for (let r = 0; r < s.length; r++)
+    for (let c = 0; c < s[r].length; c++) {
+      if (!s[r][c]) continue;
+      const x = ox + c*bs + 1, y = oy + r*bs + 1, w = bs - 2;
+      nctx.fillStyle = nxt.c;
+      nctx.fillRect(x, y, w, w);
+      nctx.fillStyle = 'rgba(255,255,255,.22)';
+      nctx.fillRect(x, y, w, 2);
+    }
+}
+
+// ── GAME CONTROL ───────────────────────────────────────
+function startGame() {
+  board  = emptyBoard();
+  score  = 0; level = 1; lines = 0;
+  alive  = true; paused = false;
+  syncUI();
+  nxt = makePiece();
+  spawn();
+  $('overlay').classList.add('hidden');
+  $('pveil').classList.remove('on');
+  $('pause-btn').textContent = '⏸ השהיה';
+  lastT = performance.now();
+  if (raf) cancelAnimationFrame(raf);
+  raf = requestAnimationFrame(loop);
+}
+
+function togglePause() {
+  if (!alive) return;
+  paused = !paused;
+  $('pause-btn').textContent = paused ? '▶ המשך' : '⏸ השהיה';
+  $('pveil').classList.toggle('on', paused);
+  if (!paused) lastT = performance.now();
+}
+
+function endGame() {
+  alive = false;
+  if (score > hi) {
+    hi = score;
+    localStorage.setItem('t_hi', hi);
+    $('d-hi').textContent = fmt(hi);
+  }
+  $('o-stats').innerHTML = `
+    <div class="sgrid">
+      <div class="sitem">ניקוד<b>${fmt(score)}</b></div>
+      <div class="sitem">שיא<b>${fmt(hi)}</b></div>
+      <div class="sitem">רמה<b>${level}</b></div>
+      <div class="sitem">שורות<b>${lines}</b></div>
+    </div>`;
+  $('o-hint').style.display = 'none';
+  $('o-btn').textContent = 'שחק שוב';
+  $('overlay').classList.remove('hidden');
+}
+
+function loop(ts) {
+  if (!alive) return;
+  if (!paused) {
+    if (ts - lastT >= speed(level)) {
+      if (fits(cur.s, cur.x, cur.y + 1)) cur.y++;
+      else { lock(); if (!alive) return; }
+      lastT = ts;
+    }
+    draw();
+  }
+  raf = requestAnimationFrame(loop);
+}
+
+// ── INPUT ──────────────────────────────────────────────
+function act(fn) {
+  if (!alive || paused || !cur) return;
+  fn(); draw();
+}
+
+function bindInput() {
+  document.addEventListener('keydown', e => {
+    switch (e.code) {
+      case 'ArrowLeft':  e.preventDefault(); act(moveL);   break;
+      case 'ArrowRight': e.preventDefault(); act(moveR);   break;
+      case 'ArrowDown':  e.preventDefault(); act(moveD);   break;
+      case 'ArrowUp':
+      case 'KeyZ':       e.preventDefault(); act(rotate);  break;
+      case 'Space':      e.preventDefault(); if (alive && !paused && cur) hardDrop(); break;
+      case 'KeyP':       togglePause(); break;
+    }
+  });
+
+  // mobile buttons
+  function mob(id, fn) {
+    $(id).addEventListener('pointerdown', e => {
+      e.preventDefault();
+      if (alive && !paused && cur) { fn(); draw(); }
+    });
+  }
+  mob('m-l',   moveL);
+  mob('m-r',   moveR);
+  mob('m-d',   moveD);
+  mob('m-rot', rotate);
+  $('m-drop').addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (alive && !paused && cur) hardDrop();
+  });
+
+  // swipe on canvas
+  let tx0, ty0, txL;
+  cv.addEventListener('touchstart', e => {
+    e.preventDefault();
+    tx0 = txL = e.touches[0].clientX;
+    ty0 = e.touches[0].clientY;
+  }, { passive: false });
+
+  cv.addEventListener('touchmove', e => {
+    e.preventDefault();
+    if (!alive || paused) return;
+    const dx = e.touches[0].clientX - txL;
+    if (Math.abs(dx) > BS * .75) {
+      dx > 0 ? moveR() : moveL();
+      txL = e.touches[0].clientX;
+      draw();
+    }
+  }, { passive: false });
+
+  cv.addEventListener('touchend', e => {
+    if (!alive || paused) return;
+    const dx = e.changedTouches[0].clientX - tx0;
+    const dy = e.changedTouches[0].clientY - ty0;
+    if (Math.abs(dx) < 10 && Math.abs(dy) < 10) { act(rotate); }
+    else if (dy > BS * 2.5 && Math.abs(dx) < BS * 2) { if (cur) hardDrop(); }
+  });
+}
+
+// ── UTILS ──────────────────────────────────────────────
+const $   = id => document.getElementById(id);
+const fmt = n  => n.toLocaleString();
+
+function syncUI() {
+  $('d-score').textContent = fmt(score);
+  $('d-level').textContent = level;
+  $('d-lines').textContent = lines;
+  if (score > hi) {
+    hi = score;
+    $('d-hi').textContent = fmt(hi);
+    localStorage.setItem('t_hi', hi);
+  }
+}
+
+// ── BOOT ───────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
